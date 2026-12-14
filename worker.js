@@ -254,15 +254,18 @@ async function fetchYT(env, path, params, fetchImpl, opts) {
 /* ---------- GET result cache (T-0010) ----------
  * Successful /api/search, /api/channel, and /api/categories responses are
  * cached in caches.default. Search TTL is client-controlled (60-3600 s,
- * default 30 min); channel lookups are cached 7 days, categories 1 month. Bypass with
- * ?fresh=1 or Cache-Control: no-cache/no-store. Channel/category bypass
- * requests rewrite the entry (manual refresh updates the cache); search
- * bypass remains read-only. The cache key is the request URL minus
- * `fresh`/`cacheTtl` — API keys never appear in the URL (server-side only),
- * so the key carries no secret material. Served responses carry
- * x-cache-status HIT/MISS. Caching is best-effort: any cache failure falls
- * through to upstream, and runtimes without caches.default simply skip the
- * layer. */
+ * default 30 min); channel lookups are cached 7 days, categories 1 month.
+ * Bypass the cache read with ?fresh=1 or Cache-Control: no-cache/no-store;
+ * a bypass rewrites the entry, so a manual Refresh updates the cache instead
+ * of only being a one-off read (a later reload then sees the refreshed body).
+ * The cache key is the request URL minus `fresh`/`cacheTtl` — API keys never
+ * appear in the URL (server-side only), so the key carries no secret
+ * material. Served responses carry x-cache-status HIT/MISS and are sent to
+ * the client with `cache-control: no-store`: the Worker cache is the only
+ * result cache, so a browser or intermediary HTTP cache cannot replay an
+ * older body and silently undo a Refresh. Caching is best-effort: any cache
+ * failure falls through to upstream, and runtimes without caches.default
+ * simply skip the layer. */
 const CACHE_TTL_S = 1800; // search default: 30 minutes.
 const CACHE_TTL_MAX_S = 30 * 24 * 3600; // categories may be cached 1 month.
 const CHANNEL_TTL_S = 7 * 24 * 3600; // resolver lookups change rarely.
@@ -324,6 +327,11 @@ function cacheKeyRequest(requestUrl) {
 function withCacheStatus(res, hit) {
   const h = new Headers(res.headers);
   h.set("x-cache-status", hit ? "HIT" : "MISS");
+  // caches.default is the only result cache. Keep the browser (and any
+  // intermediate HTTP cache) from replaying an older API body on reload,
+  // which would show pre-Refresh content even though the Worker entry is
+  // current.
+  h.set("cache-control", "no-store");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
@@ -354,7 +362,7 @@ async function cachedApi(request, requestUrl, handler, ttlS, opts) {
     }
     return withCacheStatus(res, false);
   }
-  return res;
+  return withCacheStatus(res, false);
 }
 
 // YYYY-MM-DD -> YYYY-MM-DDT00:00:00Z; full datetimes pass through when valid.
@@ -1397,9 +1405,12 @@ async function handleFetch(request, env, fetchImpl, ctx) {
     if (method !== "GET" && method !== "HEAD") {
       return json({ error: "Method not allowed" }, 405);
     }
-    // T-0010: GET search results are cached; ?fresh=1 bypasses.
+    // T-0010: GET search results are cached; ?fresh=1 bypasses the read and
+    // rewrites the entry, so Refresh updates the cache for later reloads.
     if (method === "GET") {
-      return cachedApi(request, url, () => handleSearch(url, env, fetchImpl, ctx), requestCacheTtl(url));
+      return cachedApi(request, url, () => handleSearch(url, env, fetchImpl, ctx), requestCacheTtl(url), {
+        writeOnBypass: true,
+      });
     }
     return handleSearch(url, env, fetchImpl, ctx);
   }

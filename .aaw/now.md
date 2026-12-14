@@ -5,11 +5,11 @@
 
 ## Workflow Phase
 
-IDLE (T-0016 flexible video links COMPLETE + HDT PASS + COMMITTED 2026-11-22; M-0003 COMPLETE; no milestone)
+IDLE (B-0002 page-2 Refresh persistence COMPLETE + HDT PASS + COMMITTED 2026-12-14; M-0003 COMPLETE; no milestone)
 
 ## State Integrity
 
-CONSISTENT
+CONSISTENT — B-0002 is closed in `.aaw/bug-fixes/done/`; no active task or milestone; the user's unrelated `public/index.html` edits remain uncommitted.
 
 ## Current Milestone
 
@@ -17,12 +17,15 @@ None — M-0003 COMPLETE (closed 2026-10-22 by explicit user instruction). See `
 
 ## Current Task
 
-None — T-0016 COMPLETE + HDT PASS + COMMITTED. Record: `.aaw/tasks/done/T-0016-flexible-video-links.md`.
-Last completed: T-0015 (pagination in the URL + KV page-token store; COMPLETE + COMMITTED; record: `.aaw/tasks/done/T-0015-page-url-kv-tokens.md`).
+None — B-0002 COMPLETE + HDT PASS + COMMITTED. Record: `.aaw/bug-fixes/done/B-0002-search-refresh-not-persisted.md`.
+Last completed: T-0016 (flexible video links; COMPLETE + COMMITTED; record: `.aaw/tasks/done/T-0016-flexible-video-links.md`).
 
 ## Current Step
 
-T-0016 (flexible video links) is closed: default web/embed/Invidious, embed-only anonymz, auto/manual Invidious source, source reset/preserve, and direct-embed referrer are implemented, tested, HDT PASS, and committed. No product task is in progress.
+B-0002 is closed: a manual **Refresh** on a search result page now writes the refreshed body back
+to the Worker cache, and API responses are served to the browser as `cache-control: no-store`, so a
+later reload keeps the refreshed results instead of replaying the older cached list. No product task
+is in progress.
 
 ## Objective
 
@@ -38,23 +41,16 @@ None. The `PAGE_TOKENS` namespace id remains configured in `wrangler.toml`; depl
 
 ## Relevant Files
 
+- `.aaw/bug-fixes/done/B-0002-search-refresh-not-persisted.md`
+- `worker.js`
+- `ARCHITECTURE-MAP.md`
+- `README.md`
+- `.aaw/verification.md`
+- `.aaw/constraints.md`
 - `.aaw/tasks/done/T-0016-flexible-video-links.md`
 - `.aaw/tasks/done/T-0015-page-url-kv-tokens.md`
-- `.aaw/tasks/done/T-0014-readme-shorter-paragraphs.md`
-- `.aaw/tasks/done/T-0013-resolver-shorts-api-nav.md`
-- `.aaw/milestones/M-0003-filter-topbar-settings.md`
-- `README.md`
-- `worker.js`
 - `wrangler.toml`
-- `ARCHITECTURE-MAP.md`
-- `.aaw/project.md`
-- `.aaw/constraints.md`
-- `public/tools.html`
 - `public/index.html`
-- `public/settings.html`
-- `public/styles.css`
-- `.aaw/security.md`
-- `.aaw/verification.md`
 
 ## Constraints
 
@@ -62,12 +58,16 @@ None. The `PAGE_TOKENS` namespace id remains configured in `wrangler.toml`; depl
 - Keys server-only; enrichment OFF default; only /settings Save writes `ytas.enrich`.
 - Keep `.container`/filter/topbar class contracts; keep `ytas.*` keys.
 - Video links: `ytas.videoLink` web/embed/invidious (web default), `ytas.anonymz` 0/1 (0 default, YouTube embed only), `ytas.invidiousMode` auto/manual (auto default; auto reads `api.invidious.io`, manual uses `redirect.invidious.io`). Direct embed links use `rel="noopener"`; anonymz embeds and other external links keep `noreferrer`. Anonymz never wraps web or Invidious links.
+- Cache contract (B-0002): `caches.default` is the only result cache; `?fresh=1` bypasses the read and rewrites the entry; stored copies keep `public, max-age=<ttl>`; client copies are `no-store`; non-200 responses never overwrite an entry.
 
 ## Verification Snapshot
 
-Status: T-0016 COMPLETE + HDT PASS (original 2026-11-12; dirty guard 2026-11-12; source + Anonymz scope 2026-11-22) and COMMITTED. All follow-ups automated PASS (15/15 full + 8/8 focused after rel/Anonymz changes); no Worker change. M-0003 COMPLETE (closed 2026-10-22, explicit user instruction); T-0014 COMPLETE (docs-only, HDT NOT_REQUIRED) and COMMITTED; T-0013 COMPLETE + HDT PASS (2026-10-22) and COMMITTED. AAW 0.8.2 upgrade applied 2026-11-09 (control-plane only). T-0015 (2026-11-09) COMPLETE + HDT PASS (user report "all test pass"): 14/14 worker harness (KV page map, TTL 604800, hash, clamp, fallback, legacy token, playlist, cache HIT = no KV) + 10/10 Playwright (page URL/reload/Back/Forward/fallback/mobile, 0 console errors) + `node --check` + inline scripts + dry-run (`PAGE_TOKENS` = real id) + wrangler dev smoke. Committed.
+Status: B-0002 COMPLETE + HDT PASS (2026-12-13 automated; user PASS 2026-12-14) and COMMITTED. T-0016 COMPLETE + HDT PASS and COMMITTED; M-0003 COMPLETE; AAW 0.8.2 upgrade applied 2026-11-09 (control-plane only).
 
 Evidence:
+
+- B-0002 automated PASS (2026-12-13): `node --check worker.js`; focused cache-refresh harness 22/22 (page 2 MISS→HIT A, refresh calls upstream once → B on page 2, reload after refresh = B as a HIT with no upstream call, page-1 entry untouched, failed refresh keeps the good entry, legacy `pageToken` still works, client `no-store`); cache/page-token regression harness 20/20 (search TTL first-write/default 1800/`cacheTtl` out of key, `fresh=1` + `no-cache` rewrite, errors uncached, q `%20`/literal plus/whitespace/empty, page 1→2→3 tokens TTL 604800, unvisited fallback without walking, invalid token replaced + page-1 fallback, no/throwing KV, HIT = zero KV+upstream, playlist, enrich, channel-scoped Shorts, channel 7-day + refresh + `v=2`, categories 1-month/region/refresh, origin gate); real Chromium (Playwright 1.60 / Chromium 1223) against the Worker behind a local mock server: fixed build → reload after refresh shows B (`x-cache-status: HIT`, no extra search), `HEAD:worker.js` build → reload shows A again (bug reproduced); `npx wrangler dev` smoke (local Miniflare + local KV): `/` `/tools` `/settings` `/styles.css` 200, `/api/search` + `/api/channel` 400 without params, cross-origin 403, API headers `cache-control: no-store` + `x-cache-status`; no quota spent.
+- B-0002 HDT — PASS (user report 2026-12-14: "pass, commit"; deployed Worker, page-2 reload/Refresh/reload keeps the refreshed results). Record COMPLETE and committed.
 
 - T-0016 automated PASS (2026-11-12/22): `node --check worker.js`; 6/6 inline scripts; Playwright/Chromium 15/15 before the rel/Anonymz follow-ups + 8/8 focused after them with mocked search/categories/instances (settings defaults + save/reload/reset + dirty guard; web/embed/Invidious primary + the other two actions; Shorts `/shorts/`; channel/playlist unchanged; embed-only Anonymz; Invidious source reset/preserve; auto highest-uptime HTTPS + invalid-data/fetch fallback; direct embed `rel="noopener"` vs anonymz/other links `noopener noreferrer`; embed-only Anonymz (web/Invidious direct); 360px settings/results/paging; 0 console/page errors; all API calls carry `page`); live `api.invidious.io` auto smoke selected `https://yt.chocolatemoo53.com/watch?v=vid1`; screenshots at 360px/1280px reviewed. Original HDT PASS ("all test pass"); dirty-guard HDT PASS ("test pass"); source + Anonymz-scope HDT PASS ("pass, close & commit", 2026-11-22). Task COMPLETE and committed.
 
@@ -100,11 +100,15 @@ See `.aaw/commit-policy.md`.
 
 ## Last Checkpoint
 
-feat: configurable video links with anonymz and Invidious source
+`fix: persist search refresh in the result cache (B-0002)` — created 2026-12-14.
+
+Uncommitted and **not** part of B-0002: `public/index.html` user edits (YouTube embed switched to
+`youtube-nocookie.com` with `?rel=0` plus the matching `relForUrl` prefix). Leave them alone and do
+not include them in a B-0002 commit.
 
 ## README Status
 
-README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapped at ≤100 chars (widest rendered line 665.9px), troubleshooting converted from a wide table to a scannable list, same topics/facts/links preserved (features, shortcuts, tools, settings, how it works, setup A/B/C, key setup, everyday use, quotas, troubleshooting, layout, contributors, notes, disclaimer, license); stale `#add-your-api-key-all-methods` anchor fixed. T-0015 updated the share/bookmark lines to mention the result page (`?page=`) and unvisited pages. T-0016 added video-link settings (default target, embed-only anonymz, Invidious auto/manual and source reset/preserve) and the direct-embed referrer note. Earlier T-0013 details remain accurate.
+README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapped at ≤100 chars (widest rendered line 665.9px), troubleshooting converted from a wide table to a scannable list, same topics/facts/links preserved (features, shortcuts, tools, settings, how it works, setup A/B/C, key setup, everyday use, quotas, troubleshooting, layout, contributors, notes, disclaimer, license); stale `#add-your-api-key-all-methods` anchor fixed. T-0015 updated the share/bookmark lines to mention the result page (`?page=`) and unvisited pages. T-0016 added video-link settings (default target, embed-only anonymz, Invidious auto/manual and source reset/preserve) and the direct-embed referrer note. B-0002 added the Refresh-persists lines ("How it works" + a Refresh bullet under Everyday use). Earlier T-0013 details remain accurate.
 
 ## Important Context
 
@@ -113,6 +117,7 @@ README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapp
 - M-0003 COMPLETE (closed 2026-10-22; T-0008..T-0013 + B-0001 COMPLETE and HDT PASS).
 - T-0014 COMPLETE (standalone docs; README beginner rewrite; no milestone).
 - B-0001 COMPLETE in `.aaw/bug-fixes/done/` (results-card meta RTL order; fixed in the same review as T-0012 rev 7; HDT PASS 2026-10-19).
+- B-0002 COMPLETE in `.aaw/bug-fixes/done/` (search Refresh not persisted across reload; Worker cache now rewrites on bypass and client API responses are `no-store`; automated PASS + HDT PASS 2026-12-14).
 - AAW migrated 0.7.4 -> 0.8.0 on 2026-10-22: AAW-managed state/policies moved from `dev/` to `.aaw/`; manifest schema 2; no product task created.
 - AAW upgraded 0.8.0 -> 0.8.2 on 2026-11-09: routine control-plane upgrade; `.aaw/` layout and schema 2 preserved; lifecycle now requires `AWAITING_USER_REVIEW` before closing any task; no product task created.
 - T-0015 COMPLETE: pseudonymous server-side storage (param hash + opaque page token, 7-day TTL, no identity/IP); `.aaw/constraints.md` and `.aaw/security.md` are updated. The real `PAGE_TOKENS` namespace id is in `wrangler.toml`.
@@ -122,6 +127,7 @@ README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapp
 ## Do Not Change
 
 - M-0003 is COMPLETE (closed 2026-10-22); do not reopen it without explicit user instruction.
+- Do not revert, rewrite, or commit the in-progress `public/index.html` embed edits; they belong to the user.
 
 ## Resume Instruction
 

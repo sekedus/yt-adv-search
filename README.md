@@ -96,8 +96,13 @@ The Worker:
 - forwards your search to Google and rotates through your keys if one fails;
 - skips quota-exhausted keys until midnight UTC;
 - caches repeat searches for 30 minutes by default to save quota;
+- replaces that cached copy when you click **Refresh**, so a reload keeps showing the
+  refreshed results;
 - caches channel lookups for 7 days and the category list for 1 month;
 - fetches fresh categories when the Region setting changes.
+
+Results come back to your browser without a browser-side cache time, so a reload always
+asks the Worker and you never see an older list after refreshing.
 
 It refuses `/api/*` requests from other websites, so other sites cannot use your quota. Localhost is allowed for development.
 
@@ -218,6 +223,9 @@ Put the key in `.env` as shown above.
   Raise **Max cache time** if you repeat searches (30 minutes by default). Search
   results follow that setting; channel lookups (7 days) and categories (1 month) are
   fixed.
+- **Refresh results:** a cached result set shows **Refresh** in the result bar. Clicking
+  it fetches new data and replaces the cached copy, so a later reload keeps the new
+  results instead of falling back to the old list. This works on a result page too.
 - **Proxy check:** **Check proxy** in Settings only checks that the Worker answers. It
   never spends quota and never shows keys.
 
