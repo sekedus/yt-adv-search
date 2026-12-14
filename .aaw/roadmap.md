@@ -30,6 +30,7 @@ None — M-0003 COMPLETE (closed 2026-10-22 by explicit user instruction).
 - T-0014 — Root README beginner rewrite (short paragraphs, ~900px reading width, same content) - COMPLETE (standalone docs task; HDT NOT_REQUIRED)
 - T-0015 — Search pagination in the URL (`?page=N`, no tokens in the URL) + server-side page-token store in Cloudflare KV (SHA-256 param hash, 7-day TTL, 20-page cap, page-1 fallback) - COMPLETE (standalone; no milestone; HDT PASS 2026-11-09)
 - T-0016 — Flexible video links (default YouTube web/embed/Invidious, optional embed-only anonymz wrapper, auto/manual Invidious source, source reset/preserve, direct-embed referrer) - COMPLETE (standalone; no milestone; HDT PASS 2026-11-22)
+- T-0017 — Privacy-enhanced embeds (`https://www.youtube-nocookie.com/embed/<id>?rel=0`) + Anonymz on by default - COMPLETE (standalone; no milestone; HDT PASS 2026-12-14)
 
 ## Roadmap Rules
 

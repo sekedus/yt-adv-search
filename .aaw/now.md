@@ -5,11 +5,11 @@
 
 ## Workflow Phase
 
-IDLE (B-0002 page-2 Refresh persistence COMPLETE + HDT PASS + COMMITTED 2026-12-14; M-0003 COMPLETE; no milestone)
+IDLE (T-0017 privacy-enhanced embeds + Anonymz default on COMPLETE + HDT PASS + COMMITTED 2026-12-14; B-0002 COMPLETE; M-0003 COMPLETE; no milestone).
 
 ## State Integrity
 
-CONSISTENT — B-0002 is closed in `.aaw/bug-fixes/done/`; no active task or milestone; the user's unrelated `public/index.html` edits remain uncommitted.
+CONSISTENT — T-0017 is closed in `.aaw/tasks/done/`; no active task or milestone; B-0002 is closed in `.aaw/bug-fixes/done/`. `main` (5b4cf3b) and `origin/main` (0495a20) diverge by one commit each: origin holds the user's earlier manual embed edit, which T-0017 now supersedes in the new local commit; nothing is pushed.
 
 ## Current Milestone
 
@@ -17,15 +17,17 @@ None — M-0003 COMPLETE (closed 2026-10-22 by explicit user instruction). See `
 
 ## Current Task
 
-None — B-0002 COMPLETE + HDT PASS + COMMITTED. Record: `.aaw/bug-fixes/done/B-0002-search-refresh-not-persisted.md`.
-Last completed: T-0016 (flexible video links; COMPLETE + COMMITTED; record: `.aaw/tasks/done/T-0016-flexible-video-links.md`).
+None — T-0017 COMPLETE + HDT PASS + COMMITTED. Record:
+`.aaw/tasks/done/T-0017-privacy-embeds-anonymz-default.md`.
+Last completed: T-0017; before that B-0002 (`.aaw/bug-fixes/done/`) and T-0016
+(`.aaw/tasks/done/`).
 
 ## Current Step
 
-B-0002 is closed: a manual **Refresh** on a search result page now writes the refreshed body back
-to the Worker cache, and API responses are served to the browser as `cache-control: no-store`, so a
-later reload keeps the refreshed results instead of replaying the older cached list. No product task
-is in progress.
+T-0017 is closed: YouTube embeds use the privacy-enhanced
+`https://www.youtube-nocookie.com/embed/<id>?rel=0` player, and `ytas.anonymz`
+defaults to on (first load, Save default, Reset). Web/Invidious targets and the
+Worker are unchanged. No product task is in progress.
 
 ## Objective
 
@@ -41,6 +43,7 @@ None. The `PAGE_TOKENS` namespace id remains configured in `wrangler.toml`; depl
 
 ## Relevant Files
 
+- `.aaw/tasks/done/T-0017-privacy-embeds-anonymz-default.md`
 - `.aaw/bug-fixes/done/B-0002-search-refresh-not-persisted.md`
 - `worker.js`
 - `ARCHITECTURE-MAP.md`
@@ -57,14 +60,16 @@ None. The `PAGE_TOKENS` namespace id remains configured in `wrangler.toml`; depl
 - Read `.aaw/constraints.md` before compatibility/platform decisions.
 - Keys server-only; enrichment OFF default; only /settings Save writes `ytas.enrich`.
 - Keep `.container`/filter/topbar class contracts; keep `ytas.*` keys.
-- Video links: `ytas.videoLink` web/embed/invidious (web default), `ytas.anonymz` 0/1 (0 default, YouTube embed only), `ytas.invidiousMode` auto/manual (auto default; auto reads `api.invidious.io`, manual uses `redirect.invidious.io`). Direct embed links use `rel="noopener"`; anonymz embeds and other external links keep `noreferrer`. Anonymz never wraps web or Invidious links.
+- Video links: `ytas.videoLink` web/embed/invidious (web default), `ytas.anonymz` 0/1 (**1 default**, YouTube embed only), `ytas.invidiousMode` auto/manual (auto default; auto reads `api.invidious.io`, manual uses `redirect.invidious.io`). YouTube embeds use `https://www.youtube-nocookie.com/embed/<id>?rel=0`; direct embed links use `rel="noopener"`; anonymz embeds and other external links keep `noreferrer`. Anonymz never wraps web or Invidious links.
 - Cache contract (B-0002): `caches.default` is the only result cache; `?fresh=1` bypasses the read and rewrites the entry; stored copies keep `public, max-age=<ttl>`; client copies are `no-store`; non-200 responses never overwrite an entry.
 
 ## Verification Snapshot
 
-Status: B-0002 COMPLETE + HDT PASS (2026-12-13 automated; user PASS 2026-12-14) and COMMITTED. T-0016 COMPLETE + HDT PASS and COMMITTED; M-0003 COMPLETE; AAW 0.8.2 upgrade applied 2026-11-09 (control-plane only).
+Status: T-0017 COMPLETE + HDT PASS (user PASS 2026-12-14) and COMMITTED. B-0002 COMPLETE + HDT PASS (2026-12-13 automated; user PASS 2026-12-14) and COMMITTED. T-0016 COMPLETE + HDT PASS and COMMITTED; M-0003 COMPLETE; AAW 0.8.2 upgrade applied 2026-11-09 (control-plane only).
 
 Evidence:
+
+- T-0017 automated PASS (2026-12-14): `node --check worker.js`; 6/6 inline scripts compile; Playwright 1.60 / Chromium 1223 against a local mock server (mocked `/api/search`, `/api/categories`, Invidious list; no real YouTube calls) 22/22 — fresh defaults wrap the embed with Anonymz and use `https://www.youtube-nocookie.com/embed/vid1?rel=0` (`noopener noreferrer`), settings checkbox on + Save stores `ytas.anonymz=1` + reload keeps it, saved off yields the direct embed with `rel="noopener"`, embed default with unset Anonymz wraps the primary link, Reset restores Anonymz on + web default, Web/Invidious links unchanged, 0 console/page errors. HDT PASS (user report 2026-12-14: "pass, commit").
 
 - B-0002 automated PASS (2026-12-13): `node --check worker.js`; focused cache-refresh harness 22/22 (page 2 MISS→HIT A, refresh calls upstream once → B on page 2, reload after refresh = B as a HIT with no upstream call, page-1 entry untouched, failed refresh keeps the good entry, legacy `pageToken` still works, client `no-store`); cache/page-token regression harness 20/20 (search TTL first-write/default 1800/`cacheTtl` out of key, `fresh=1` + `no-cache` rewrite, errors uncached, q `%20`/literal plus/whitespace/empty, page 1→2→3 tokens TTL 604800, unvisited fallback without walking, invalid token replaced + page-1 fallback, no/throwing KV, HIT = zero KV+upstream, playlist, enrich, channel-scoped Shorts, channel 7-day + refresh + `v=2`, categories 1-month/region/refresh, origin gate); real Chromium (Playwright 1.60 / Chromium 1223) against the Worker behind a local mock server: fixed build → reload after refresh shows B (`x-cache-status: HIT`, no extra search), `HEAD:worker.js` build → reload shows A again (bug reproduced); `npx wrangler dev` smoke (local Miniflare + local KV): `/` `/tools` `/settings` `/styles.css` 200, `/api/search` + `/api/channel` 400 without params, cross-origin 403, API headers `cache-control: no-store` + `x-cache-status`; no quota spent.
 - B-0002 HDT — PASS (user report 2026-12-14: "pass, commit"; deployed Worker, page-2 reload/Refresh/reload keeps the refreshed results). Record COMPLETE and committed.
@@ -100,15 +105,16 @@ See `.aaw/commit-policy.md`.
 
 ## Last Checkpoint
 
-`fix: persist search refresh in the result cache (B-0002)` — created 2026-12-14.
-
-Uncommitted and **not** part of B-0002: `public/index.html` user edits (YouTube embed switched to
-`youtube-nocookie.com` with `?rel=0` plus the matching `relForUrl` prefix). Leave them alone and do
-not include them in a B-0002 commit.
+`feat: privacy-enhanced embeds and anonymz on by default (T-0017)` — created 2026-12-14.
+Earlier checkpoint: `fix: persist search refresh in the result cache (B-0002)` as
+5b4cf3b (local) / 0495a20 (origin). The two B-0002 commits differ only in
+`public/index.html`: the origin copy carries the user's earlier manual
+`youtube-nocookie` embed edit; local does not. T-0017 supersedes that edit and is
+not pushed yet.
 
 ## README Status
 
-README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapped at ≤100 chars (widest rendered line 665.9px), troubleshooting converted from a wide table to a scannable list, same topics/facts/links preserved (features, shortcuts, tools, settings, how it works, setup A/B/C, key setup, everyday use, quotas, troubleshooting, layout, contributors, notes, disclaimer, license); stale `#add-your-api-key-all-methods` anchor fixed. T-0015 updated the share/bookmark lines to mention the result page (`?page=`) and unvisited pages. T-0016 added video-link settings (default target, embed-only anonymz, Invidious auto/manual and source reset/preserve) and the direct-embed referrer note. B-0002 added the Refresh-persists lines ("How it works" + a Refresh bullet under Everyday use). Earlier T-0013 details remain accurate.
+README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapped at ≤100 chars (widest rendered line 665.9px), troubleshooting converted from a wide table to a scannable list, same topics/facts/links preserved (features, shortcuts, tools, settings, how it works, setup A/B/C, key setup, everyday use, quotas, troubleshooting, layout, contributors, notes, disclaimer, license); stale `#add-your-api-key-all-methods` anchor fixed. T-0015 updated the share/bookmark lines to mention the result page (`?page=`) and unvisited pages. T-0016 added video-link settings (default target, embed-only anonymz, Invidious auto/manual and source reset/preserve) and the direct-embed referrer note. B-0002 added the Refresh-persists lines ("How it works" + a Refresh bullet under Everyday use). T-0017 notes the privacy-enhanced `youtube-nocookie.com` embed player and states that Anonymz is on by default. Earlier T-0013 details remain accurate.
 
 ## Important Context
 
@@ -122,12 +128,12 @@ README rewritten in T-0014 for beginners: short one-idea paragraphs, prose wrapp
 - AAW upgraded 0.8.0 -> 0.8.2 on 2026-11-09: routine control-plane upgrade; `.aaw/` layout and schema 2 preserved; lifecycle now requires `AWAITING_USER_REVIEW` before closing any task; no product task created.
 - T-0015 COMPLETE: pseudonymous server-side storage (param hash + opaque page token, 7-day TTL, no identity/IP); `.aaw/constraints.md` and `.aaw/security.md` are updated. The real `PAGE_TOKENS` namespace id is in `wrangler.toml`.
 - T-0016 COMPLETE: flexible video links in `public/settings.html` + `public/index.html`; no Worker change. All HDT gates passed; task moved to `.aaw/tasks/done/` and committed. The `.aaw` state files were reconciled after a repository reset on 2026-11-22.
+- T-0017 COMPLETE: privacy-enhanced embeds (`www.youtube-nocookie.com/embed/...?rel=0`) and Anonymz default on; automated PASS 22/22 and HDT PASS 2026-12-14; supersedes the earlier manual edit preserved on `origin/main`.
 - All product work through T-0016 is committed. The AAW 0.8.2 upgrade is a control-plane checkpoint only (ignored local `.env`, `data/`, and `.wrangler/` state remain).
 
 ## Do Not Change
 
 - M-0003 is COMPLETE (closed 2026-10-22); do not reopen it without explicit user instruction.
-- Do not revert, rewrite, or commit the in-progress `public/index.html` embed edits; they belong to the user.
 
 ## Resume Instruction
 

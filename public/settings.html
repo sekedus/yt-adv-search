@@ -126,7 +126,7 @@
           <div class="advrow">
             <span class="advlabel">Anonymz</span>
             <div class="advcontrol"><label><input type="checkbox" class="anonymz"> YouTube embeds through anonymz.github.io</label></div>
-            <p class="hint">Adds <code>https://anonymz.github.io/?</code> before YouTube embed URLs.</p>
+            <p class="hint">Adds <code>https://anonymz.github.io/?</code> before YouTube embed URLs. On by default.</p>
           </div>
           <div class="advrow invopts" hidden>
             <span class="advlabel" id="invModeLabel">Invidious source</span>
@@ -182,7 +182,7 @@
       "ytas.enrich": "0",
       "ytas.cacheTtl": "1800",
       "ytas.videoLink": "web",
-      "ytas.anonymz": "0",
+      "ytas.anonymz": "1",
       "ytas.invidiousMode": "auto"
     };
 
@@ -318,7 +318,7 @@
     langInput.value = storeGet("ytas.lang", "");
     enrichBox.checked = storeGet("ytas.enrich", "0") === "1";
     setVideoLink(storeGet("ytas.videoLink", "web"));
-    anonymzBox.checked = storeGet("ytas.anonymz", "0") === "1";
+    anonymzBox.checked = storeGet("ytas.anonymz", "1") === "1";
     setInvMode(storeGet("ytas.invidiousMode", "auto"));
 
     /* Unsaved-changes guard (T-0009/T-0016): compare the current controls with
@@ -431,7 +431,7 @@
       enrichBox.checked = false;
       cacheTtlSel.value = "1800";
       setVideoLink("web");
-      anonymzBox.checked = false;
+      anonymzBox.checked = true;
       setInvMode("auto");
       if (window.syncInputClear) window.syncInputClear();
       captureSavedState();

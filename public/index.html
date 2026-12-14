@@ -809,9 +809,10 @@
 
     /* T-0016: card video links. The default target is `ytas.videoLink`
      * (web|embed|invidious); the other two formats render as action buttons.
-     * `ytas.anonymz` optionally wraps YouTube embed URLs only, and
-     * `ytas.invidiousMode` picks a healthy public instance (auto) or the
-     * redirect service (manual). */
+     * YouTube embeds use the privacy-enhanced `www.youtube-nocookie.com` host
+     * with `?rel=0`. `ytas.anonymz` optionally wraps those embed URLs (on by
+     * default), and `ytas.invidiousMode` picks a healthy public instance (auto)
+     * or the redirect service (manual). */
     var INV_FALLBACK_BASE = "https://redirect.invidious.io";
     var INV_INSTANCES_API = "https://api.invidious.io/instances.json?sort_by=type,health";
     var VIDEO_LINK_FORMATS = ["web", "embed", "invidious"];
@@ -826,7 +827,7 @@
       return storeGet("ytas.invidiousMode", "auto") === "manual" ? "manual" : "auto";
     }
     function anonymzOn() {
-      return storeGet("ytas.anonymz", "0") === "1";
+      return storeGet("ytas.anonymz", "1") === "1";
     }
     function anonymzEmbed(url) {
       return anonymzOn() ? "https://anonymz.github.io/?" + url : url;
@@ -882,7 +883,7 @@
       var web = "https://youtube.com/" + (it.shorts ? "shorts/" : "watch?v=") + id;
       return {
         web: web,
-        embed: anonymzEmbed("https://youtube.com/embed/" + id),
+        embed: anonymzEmbed(`https://www.youtube-nocookie.com/embed/${id}?rel=0`),
         invidious: invidiousBase() + "/watch?v=" + id
       };
     }
@@ -920,7 +921,7 @@
     /* Direct YouTube embed links keep the referrer; anonymz-wrapped embeds
      * and every other external link keep noreferrer. */
     function relForUrl(url) {
-      return String(url || "").indexOf("https://youtube.com/embed/") === 0
+      return String(url || "").indexOf("https://www.youtube-nocookie.com/embed/") === 0
         ? "noopener"
         : "noopener noreferrer";
     }
